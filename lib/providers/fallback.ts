@@ -39,8 +39,8 @@ export class FallbackLlmClient {
     let lastError: LlmProviderError | null = null;
 
     for (const [idx, provider] of this.providers.entries()) {
-      // Retry once in-place only when no fallback provider is configured.
-      const maxAttempts = this.providers.length === 1 ? 2 : 1;
+      // Retry up to 2 times in-place only when no fallback provider is configured.
+      const maxAttempts = this.providers.length === 1 ? 3 : 1;
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
         try {
           const response = await provider.generate(request);
@@ -63,7 +63,8 @@ export class FallbackLlmClient {
           lastError = providerErr;
 
           if (providerErr.retryable && attempt < maxAttempts - 1) {
-            await new Promise((resolve) => setTimeout(resolve, 650));
+            const delayMs = providerErr.code === "RATE_LIMITED" ? 1200 * (attempt + 1) : 650;
+            await new Promise((resolve) => setTimeout(resolve, delayMs));
             continue;
           }
           break;

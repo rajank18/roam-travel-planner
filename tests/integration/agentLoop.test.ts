@@ -206,7 +206,7 @@ describe("Agent loop integration", () => {
       statusCode: 429,
       retryable: true,
     });
-    const provider = new SequenceMockProvider([rateErr, rateErr]);
+    const provider = new SequenceMockProvider([rateErr, rateErr, rateErr]);
 
     const res = await runAgentLoop(
       {

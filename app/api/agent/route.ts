@@ -114,7 +114,7 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json(result, {
-      status: result.status === "rate_limited" ? 429 : 200,
+      status: 200,
       headers: {
         "X-Request-Id": requestId,
         "X-RateLimit-Remaining": String(rate.remaining),
