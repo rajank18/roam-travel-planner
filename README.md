@@ -1,36 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Roam — Voice-First AI Travel Planning Agent
 
-## Getting Started
+**Roam** is a ₹0-budget, voice-first AI travel planner built with **Next.js (App Router)**, **TypeScript (strict)**, **Tailwind CSS**, **Web Speech API**, **Leaflet + OpenStreetMap**, and free-tier LLMs (**Gemini / Groq / OpenRouter `:free`**).
 
-First, run the development server:
+Its defining feature is **patch-based itinerary modification**: asking Roam to *"remove the second stop"*, *"make it 1 day"*, or *"reduce budget to ₹2,000"* applies a minimal diff to the typed `TripState` instead of regenerating from scratch.
+
+## Architecture & Principles
+
+- **Structured `TripState` as Source of Truth:** `lib/types/trip.ts` + `lib/state/tripReducer.ts`
+- **Tool-Based Agent Loop (`MAX_ITERATIONS = 5`):** `lib/agent/loop.ts` with Zod-validated inputs/outputs, 1-shot JSON repair, and prompt-injection delimiters (`lib/agent/sanitize.ts`)
+- **Provider Abstraction & Automatic Fallback:** `lib/providers/fallback.ts` fails over automatically between Gemini, Groq, and OpenRouter `:free` on 429/timeout/errors
+- **Deterministic INR Budget Math:** `lib/tools/budget.ts` (the LLM never calculates numbers)
+- **Zero-Cost Geo & Knowledge APIs:** Nominatim (1 req/sec limiter), Overpass API, Wikipedia REST summaries, OSRM routing with Haversine estimate fallback, and bounded LRU+TTL caching
+
+## Setup & Local Development
+
+1. Copy `.env.example` to `.env.local` and add at least one free-tier API key:
+   ```bash
+   cp .env.example .env.local
+   ```
+   - `GEMINI_API_KEY` (Google AI Studio)
+   - `GROQ_API_KEY` (Groq Console)
+   - `OPENROUTER_API_KEY` (OpenRouter `:free` models)
+2. Install dependencies and run the dev server:
+   ```bash
+   npm install
+   npm run dev
+   ```
+3. Open `http://localhost:3000`.
+
+## Testing & Verification
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run typecheck      # TypeScript strict check
+npm run lint           # ESLint
+npm test               # Vitest unit, integration & React Testing Library suites
+npm run build          # Production Next.js build
+npx playwright test    # End-to-end trip plan -> modify -> save -> reload test
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+For voice-specific flows, follow [`docs/VOICE_TEST_SCRIPT.md`](./docs/VOICE_TEST_SCRIPT.md).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Security
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- All LLM keys stay server-side in `lib/config/env.ts`; never exposed via `NEXT_PUBLIC_`.
+- Per-IP sliding-window rate limiting and 64KB body cap on `POST /api/agent`.
+- SSRF host allowlist in `lib/tools/rateLimit.ts`.
+- Strict CSP, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and `Permissions-Policy` headers in `next.config.ts`.
+- Share links (`#trip=...`) encode only a non-PII trip summary validated with Zod on load.
