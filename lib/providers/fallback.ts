@@ -111,5 +111,15 @@ export function createDefaultLlmClient(env: ServerEnv = getServerEnv()): Fallbac
     }
   }
 
+  if (env.OPENROUTER_FALLBACK_API_KEY) {
+    orderedProviders.push(
+      new OpenRouterProvider(
+        env.OPENROUTER_FALLBACK_API_KEY,
+        env.OPENROUTER_FALLBACK_MODEL || env.OPENROUTER_MODEL,
+        env.APP_URL,
+      ),
+    );
+  }
+
   return new FallbackLlmClient(orderedProviders);
 }

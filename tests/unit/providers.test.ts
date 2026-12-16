@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FallbackLlmClient } from "@/lib/providers/fallback";
+import { getServerEnv } from "@/lib/config/env";
+import { createDefaultLlmClient, FallbackLlmClient } from "@/lib/providers/fallback";
 import { GeminiProvider } from "@/lib/providers/gemini";
 import { GroqProvider } from "@/lib/providers/groq";
 import { LlmProviderError } from "@/lib/providers/llm";
@@ -173,5 +174,34 @@ describe("FallbackLlmClient", () => {
     await expect(
       client.generate({ messages: [{ role: "user", content: "Hi" }] }),
     ).rejects.toBeInstanceOf(LlmProviderError);
+  });
+
+  it("fails over to OPENROUTER_FALLBACK_API_KEY when primary OpenRouter key returns 429", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response("rate limit", { status: 429 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            choices: [{ finish_reason: "stop", message: { content: '{"reply":"Backup OpenRouter"}' } }],
+          }),
+          { status: 200 },
+        ),
+      );
+
+    const env = getServerEnv({
+      NODE_ENV: "test",
+      LLM_PRIMARY_PROVIDER: "openrouter",
+      OPENROUTER_API_KEY: "or_primary",
+      OPENROUTER_FALLBACK_API_KEY: "or_backup",
+    });
+
+    const client = createDefaultLlmClient(env);
+    const result = await client.generate({ messages: [{ role: "user", content: "Plan a trip" }] });
+
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(result.response.provider).toBe("openrouter");
+    expect(result.response.content).toContain("Backup OpenRouter");
+    expect(result.warnings).toHaveLength(1);
   });
 });

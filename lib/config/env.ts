@@ -13,6 +13,8 @@ const RawEnvSchema = z.object({
   GROQ_MODEL: z.string().trim().min(1).default("llama-3.3-70b-versatile"),
   OPENROUTER_API_KEY: z.string().trim().optional().default(""),
   OPENROUTER_MODEL: z.string().trim().min(1).default("meta-llama/llama-3.3-70b-instruct:free"),
+  OPENROUTER_FALLBACK_API_KEY: z.string().trim().optional().default(""),
+  OPENROUTER_FALLBACK_MODEL: z.string().trim().optional().default(""),
   NOMINATIM_USER_AGENT: z
     .string()
     .trim()
@@ -57,7 +59,12 @@ export function getServerEnv(source: Record<string, string | undefined> = proces
  * Kept separate from getServerEnv so health checks and builds work before keys are added.
  */
 export function hasAnyLlmKey(env: ServerEnv): boolean {
-  return Boolean(env.GEMINI_API_KEY || env.GROQ_API_KEY || env.OPENROUTER_API_KEY);
+  return Boolean(
+    env.GEMINI_API_KEY ||
+      env.GROQ_API_KEY ||
+      env.OPENROUTER_API_KEY ||
+      env.OPENROUTER_FALLBACK_API_KEY,
+  );
 }
 
 /**
